@@ -1,30 +1,34 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <title>Мороз Дрифт</title>
 <meta name="claude:search" content="Браузерная 3D игра про зимний раллийный дрифт. Водишь машину по снежной кольцевой трассе, набираешь очки за заносы и ставишь рекорд круга. Управление с клавиатуры или кнопками на экране.">
 <style>
 body{margin:0;overflow:hidden;background:#b9c9da;font:15px system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block}
+html,body{width:100%;height:100%;overflow:hidden}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;transform:translateZ(0)}
+canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
 .p{position:fixed;background:#0d1b2ab0;border:1px solid #ffffff22;border-radius:14px;padding:8px 12px}
 #hud{top:calc(10px + var(--top,0px));left:10px;line-height:1.5}
 #spd{top:calc(10px + var(--top,0px));right:10px;font-size:26px;font-weight:800}
 #mute{position:fixed;top:calc(66px + var(--top,0px));right:10px;width:44px;height:44px;border-radius:12px;border:0;background:#0d1b2ab0;font-size:20px}
 #combo{position:fixed;top:24%;width:100%;text-align:center;font:italic 900 36px system-ui;color:#ffd166;text-shadow:0 3px 8px #000;pointer-events:none}
 #help{top:calc(100px + var(--top,0px));left:10px;right:64px;text-align:center;font-size:13px}
-#pad{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));--s:min(19vw,78px)}
+#pad{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));--s:min(calc(var(--w,100vw) * .19),78px)}
 .b{position:absolute;bottom:0;width:var(--s);height:var(--s);border-radius:50%;border:2px solid #ffffff55;background:#0d1b2a88;color:#fff;font:700 24px system-ui;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
 .b.on{background:#ffd166cc;color:#000;transform:scale(.94)}
-[data-k=left]{left:3vw}[data-k=right]{left:calc(5vw + var(--s))}
-[data-k=up]{right:3vw;height:calc(var(--s)*1.35);border-radius:22px;background:#1b7f4bbb}
-[data-k=down]{right:calc(5vw + var(--s));background:#a4161abb}
-[data-k=hand]{right:3vw;bottom:calc(var(--s)*1.35 + 12px);font-size:15px}
+[data-k=left]{left:12px}[data-k=right]{left:calc(20px + var(--s))}
+[data-k=up]{right:12px;height:calc(var(--s)*1.35);border-radius:22px;background:#1b7f4bbb}
+[data-k=down]{right:calc(20px + var(--s));background:#a4161abb}
+[data-k=hand]{right:12px;bottom:calc(var(--s)*1.35 + 12px);font-size:15px}
 </style></head><body>
+<div id="app">
 <div class="p" id="hud">Очки: <b id="sc">0</b><br>Круг: <b id="lap">0.0</b> с<br>Лучший: <b id="best">—</b></div>
 <div class="p" id="spd">0</div><div id="combo"></div>
 <div class="p" id="help">Газ справа, руль слева. РУЧ — ручник для заноса</div>
 <button id="mute">🔊</button><div id="pad"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button><button class="b" data-k="down">▼</button><button class="b" data-k="up">▲</button><button class="b" data-k="hand">РУЧ</button></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const tg=window.Telegram?.WebApp;
@@ -33,8 +37,12 @@ const $=id=>document.getElementById(id),V=(x,z,y=0)=>new THREE.Vector3(x,y,z);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xf3c9b0,80,270);
 const cam=new THREE.PerspectiveCamera(65,1,.1,600),R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-document.body.prepend(R.domElement);
-function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.fov=innerWidth<innerHeight?78:62;cam.updateProjectionMatrix()}size();addEventListener('resize',size);
+$('app').prepend(R.domElement);
+function size(){const v=window.visualViewport,
+ w=Math.round(Math.min(innerWidth,v?v.width*v.scale:1e5,screen.width||1e5)),h=Math.round(Math.min(innerHeight,v?v.height*v.scale:1e5));
+ if(!w||!h)return;const a=$('app');a.style.width=w+'px';a.style.height=h+'px';a.style.setProperty('--w',w+'px');
+ R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?78:62;cam.updateProjectionMatrix();scrollTo(0,0)}
+size();addEventListener('resize',size);window.visualViewport?.addEventListener('resize',size);window.Telegram?.WebApp?.onEvent?.('viewportChanged',size);[100,400,1200,3000].forEach(t=>setTimeout(size,t));
 scene.add(new THREE.HemisphereLight(0xbcd4ff,0x8a7a90,.7));const sun=new THREE.DirectionalLight(0xffc58f,.75);
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,far:200});scene.add(sun,sun.target);
 // небо
@@ -97,8 +105,9 @@ document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspe
 // следы
 const marks=[],mg=new THREE.PlaneGeometry(.35,1).rotateX(-Math.PI/2),mm=new THREE.MeshBasicMaterial({color:0x5c7287,transparent:true,opacity:.55});
 // снег
+function dot(){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(16,16,14,0,7);x.fill();return new THREE.CanvasTexture(c)}
 const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<1500;i++)sp.push(Math.random()*80-40,Math.random()*30,Math.random()*80-40);
-sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const snow=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.18}));scene.add(snow);
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const snow=new THREE.Points(sg,new THREE.PointsMaterial({map:dot(),size:.25,transparent:true,depthWrite:false}));scene.add(snow);
 const K={},map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'};
 addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code=='KeyR')reset()});addEventListener('keyup',e=>K[map[e.code]]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
