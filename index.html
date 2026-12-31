@@ -65,8 +65,10 @@ sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.c
 const sc2=document.createElement('canvas');sc2.width=4;sc2.height=256;const cx=sc2.getContext('2d'),gr=cx.createLinearGradient(0,0,0,256);
 [[0,'#1d2b55'],[.35,'#6677a8'],[.5,'#f3c9b0'],[1,'#f3c9b0']].forEach(a=>gr.addColorStop(...a));cx.fillStyle=gr;cx.fillRect(0,0,4,256);
 const sky=new THREE.Mesh(new THREE.SphereGeometry(450,24,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc2),side:THREE.BackSide,fog:false}));scene.add(sky);
+const trackWorld=new THREE.Group();scene.add(trackWorld);
+const snowDecor=new THREE.Group();trackWorld.add(snowDecor);
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
-function mesh(g,c,x,y,z,p=scene){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=true;p.add(m);return m}
+function mesh(g,c,x,y,z,p=trackWorld){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);m.castShadow=true;p.add(m);return m}
 const ground=mesh(new THREE.PlaneGeometry(900,900),0xeef4fb,0,0,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.castShadow=false;
 // трасса
 const curve=new THREE.CatmullRomCurve3([[0,0],[60,0],[100,30],[90,80],[40,70],[10,110],[-50,120],[-90,80],[-60,40],[-100,0],[-70,-40],[-30,-10]].map(p=>V(p[0],p[1])),true);
@@ -75,19 +77,19 @@ const verts=[],idx=[];
 for(let i=0;i<=N;i++){const p=pts[i],t=curve.getTangentAt((i/N)%1),n=V(-t.z,t.x);
  for(const s of[-1,1])verts.push(p.x+n.x*W*s,.03,p.z+n.z*W*s);
  if(i<N){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
- if(i%5==0)for(const s of[-1,1]){mesh(new THREE.CylinderGeometry(.2,.2,1.4,6),i%10?0xe63946:0x1d3557,p.x+n.x*(W+.6)*s,.7,p.z+n.z*(W+.6)*s)}}
+ if(i%5==0)for(const s of[-1,1]){mesh(new THREE.CylinderGeometry(.2,.2,1.4,6),i%10?0xe63946:0x1d3557,p.x+n.x*(W+.6)*s,.7,p.z+n.z*(W+.6)*s,snowDecor)}}
 const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();
 const road=mesh(g,0x71899e,0,0,0);road.material.side=THREE.DoubleSide;road.receiveShadow=true;road.castShadow=false;
-for(let i=0;i<N;i+=2){const p=pts[i],t=curve.getTangentAt(i/N),n=V(-t.z,t.x);for(const s of[-1,1]){const h=.5+(i*7%5)*.12,m=mesh(new THREE.SphereGeometry(1,7,5),0xffffff,p.x+n.x*(W+2)*s,0,p.z+n.z*(W+2)*s);m.scale.set(1.5,h,1.5)}}
+for(let i=0;i<N;i+=2){const p=pts[i],t=curve.getTangentAt(i/N),n=V(-t.z,t.x);for(const s of[-1,1]){const h=.5+(i*7%5)*.12,m=mesh(new THREE.SphereGeometry(1,7,5),0xffffff,p.x+n.x*(W+2)*s,0,p.z+n.z*(W+2)*s,snowDecor);m.scale.set(1.5,h,1.5)}}
 // горы и фонари
-for(let i=0;i<22;i++){const a=i/22*Math.PI*2,h=35+(i*37%40),x=Math.cos(a)*230,z=30+Math.sin(a)*230;mesh(new THREE.ConeGeometry(55,h,6),0x8591b5,x,h/2-2,z).castShadow=false;mesh(new THREE.ConeGeometry(55*.36,h*.36,6),0xffffff,x,h*.82-1.8,z).castShadow=false}
-for(let i=0;i<N;i+=25){const p=pts[i],t=curve.getTangentAt(i/N),x=p.x-t.z*(W+3),z=p.z+t.x*(W+3);mesh(new THREE.CylinderGeometry(.12,.16,5,6),0x333844,x,2.5,z);const l=mesh(new THREE.SphereGeometry(.4,8,6),0xffe29a,x,5.1,z);l.material.emissive.setHex(0xffb340)}
+for(let i=0;i<22;i++){const a=i/22*Math.PI*2,h=35+(i*37%40),x=Math.cos(a)*230,z=30+Math.sin(a)*230;mesh(new THREE.ConeGeometry(55,h,6),0x8591b5,x,h/2-2,z,snowDecor).castShadow=false;mesh(new THREE.ConeGeometry(55*.36,h*.36,6),0xffffff,x,h*.82-1.8,z,snowDecor).castShadow=false}
+for(let i=0;i<N;i+=25){const p=pts[i],t=curve.getTangentAt(i/N),x=p.x-t.z*(W+3),z=p.z+t.x*(W+3);mesh(new THREE.CylinderGeometry(.12,.16,5,6),0x333844,x,2.5,z,snowDecor);const l=mesh(new THREE.SphereGeometry(.4,8,6),0xffe29a,x,5.1,z,snowDecor);l.material.emissive.setHex(0xffb340)}
 mesh(new THREE.BoxGeometry(1.5,.05,W*2),0x222222,0,.06,0);
 const dist=p=>{let d=1e9,k=0;for(let i=0;i<N;i++){const q=(p.x-pts[i].x)**2+(p.z-pts[i].z)**2;if(q<d){d=q;k=i}}return[Math.sqrt(d),k]};
 // ёлки
 const trees=[];let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
 while(trees.length<260){const p=V(rnd()*320-160,rnd()*300-110);if(dist(p)[0]<W+5)continue;const s=.7+rnd();
- const t=new THREE.Group();t.position.copy(p);t.scale.setScalar(s);scene.add(t);
+ const t=new THREE.Group();t.position.copy(p);t.scale.setScalar(s);snowDecor.add(t);
  mesh(new THREE.CylinderGeometry(.3,.4,1.5,5),0x6b4f3a,0,.7,0,t);mesh(new THREE.ConeGeometry(2,3.5,7),0x2d5a45,0,3,0,t);mesh(new THREE.ConeGeometry(1.45,2.5,7),0x3f7258,0,4.5,0,t);mesh(new THREE.ConeGeometry(.75,1.3,7),0xf4f8ff,0,5.6,0,t);trees.push({p,r:s*.8})}
 // машина (нос смотрит по +Z)
 const car=new THREE.Group();scene.add(car);
@@ -103,63 +105,109 @@ for(const x of[-1,1]){for(const z of[-1.4,1.4])mesh(new THREE.CylinderGeometry(.
 // Магазин: доступные предметы и сохранение прогресса
 const catalog={
  cars:[
-  {id:'starter',name:'Классика',price:0,color:0xc1121f,desc:'Сбалансированная машина'},
-  {id:'rally',name:'Ралли X',price:180,color:0x168bd2,desc:'Чуть быстрее на прямых'},
-  {id:'neon',name:'Неон GT',price:260,color:0x8b55d9,desc:'Спортивный характер'},
-  {id:'ice',name:'Ледокол',price:340,color:0x25b9b0,desc:'Уверенный контроль заноса'}
+  {id:'starter',name:'Классика',price:0,color:0xc1121f,desc:'Надёжная стартовая машина',stats:{max:29,accel:24,turn:2.2,grip:3.2}},
+  {id:'rally',name:'Ралли X',price:520,color:0x168bd2,desc:'Быстрый разгон и высокая скорость',stats:{max:34,accel:29,turn:2.25,grip:3.0}},
+  {id:'neon',name:'Неон GT',price:980,color:0x8b55d9,desc:'Самая высокая скорость и мощный разгон',stats:{max:39,accel:34,turn:2.0,grip:2.7}},
+  {id:'ice',name:'Ледокол',price:1450,color:0x25b9b0,desc:'Отличное сцепление и резкий поворот',stats:{max:33,accel:27,turn:2.75,grip:4.2}}
  ],
  skins:[
   {id:'red',name:'Красный лёд',price:0,color:0xc1121f,desc:'Стандартный цвет'},
-  {id:'blue',name:'Арктический синий',price:75,color:0x168bd2,desc:'Холодный синий'},
-  {id:'gold',name:'Золотой',price:110,color:0xd9a52e,desc:'Золотой кузов'},
-  {id:'purple',name:'Ультрафиолет',price:140,color:0x8b55d9,desc:'Яркий фиолетовый'},
-  {id:'mint',name:'Мятный',price:160,color:0x25b9a7,desc:'Мятный металлик'}
+  {id:'blue',name:'Арктический синий',price:220,color:0x168bd2,desc:'Холодный синий'},
+  {id:'gold',name:'Золотой',price:390,color:0xd9a52e,desc:'Золотой кузов'},
+  {id:'purple',name:'Ультрафиолет',price:520,color:0x8b55d9,desc:'Яркий фиолетовый'},
+  {id:'mint',name:'Мятный',price:650,color:0x25b9a7,desc:'Мятный металлик'}
  ],
  tracks:[
-  {id:'snow',name:'Морозный лес',price:0,desc:'Классическая зимняя трасса',fog:0xc9dff2,ground:0xeef4fb,road:0x71899e},
-  {id:'sunset',name:'Закат в горах',price:190,desc:'Тёплый свет и мягкие тона',fog:0xe5a77e,ground:0xd8c6b0,road:0x665d66},
-  {id:'night',name:'Полярная ночь',price:240,desc:'Холодная ночная атмосфера',fog:0x17243d,ground:0x65758d,road:0x35445a}
+  {id:'snow',name:'Морозный лес',price:0,desc:'Снег, ели и горные склоны',fog:0xc9dff2,ground:0xeef4fb,road:0x71899e,sky:['#1d2b55','#6677a8','#f3c9b0','#f3c9b0']},
+  {id:'sunset',name:'Пустынный закат',price:1100,desc:'Песок, скалы и оранжевое небо',fog:0xe9a36e,ground:0xb98a55,road:0x665044,sky:['#4b315b','#bd6656','#f6b56c','#e7a15f']},
+  {id:'night',name:'Неоновый город',price:1750,desc:'Ночной мегаполис и светящиеся здания',fog:0x101a35,ground:0x202a40,road:0x303b55,sky:['#050918','#101a35','#27365c','#27365c']}
  ]
 };
 let owned={cars:['starter'],skins:['red'],tracks:['snow']};
 let selected={car:'starter',skin:'red',track:'snow'};
 try{const saved=JSON.parse(localStorage.getItem('morozGarage')||'null');if(saved){owned={...owned,...saved.owned};selected={...selected,...saved.selected}}}catch(e){}
-let bodyColor=0xc1121f;
+let bodyColor=0xc1121f,carStats=catalog.cars[0].stats,activeTrackDecor=null;
 function saveGarage(){try{localStorage.setItem('morozGarage',JSON.stringify({owned,selected}))}catch(e){}}
 function applyCar(){
  const carData=catalog.cars.find(x=>x.id===selected.car)||catalog.cars[0];
  const skinData=catalog.skins.find(x=>x.id===selected.skin)||catalog.skins[0];
- bodyColor=skinData.color;
+ carStats=carData.stats;bodyColor=skinData.color;
  car.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){const c=o.material.color.getHex();if([0xc1121f,0x168bd2,0x8b55d9,0x25b9a7,0xd9a52e].includes(c))o.material.color.setHex(bodyColor)}});
- car.scale.setScalar(carData.id==='rally'?1.06:carData.id==='ice'?1.12:carData.id==='neon'?.96:1);
+ car.scale.setScalar(carData.id==='rally'?1.04:carData.id==='ice'?1.1:carData.id==='neon'?.98:1);
+}
+function makeTrackDecor(id){
+ if(activeTrackDecor){trackWorld.remove(activeTrackDecor);activeTrackDecor=null}
+ snowDecor.visible=id==='snow';
+ if(id==='snow')return;
+ const group=new THREE.Group();trackWorld.add(group);activeTrackDecor=group;
+ if(id==='sunset'){
+  for(let i=0;i<34;i++){
+   const a=i/34*Math.PI*2,r=155+(i%5)*13,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
+   const h=12+(i*17%28),rock=mesh(new THREE.ConeGeometry(8+(i%4)*3,h,5),i%2?0x9b6849:0xb47a50,x,h/2-1,z,group);
+   rock.rotation.z=(i%3-1)*.12;rock.rotation.x=(i%4-2)*.08;
+  }
+  for(let i=0;i<95;i++){
+   const a=i*2.399,r=105+(i%9)*9,x=Math.cos(a)*r,z=Math.sin(a)*r;
+   const cactus=mesh(new THREE.CylinderGeometry(.45,.65,2.8+(i%4),7),0x47724a,x,1.4,z,group);
+   cactus.rotation.z=Math.sin(i)*.12;
+   mesh(new THREE.SphereGeometry(.55,7,5),0xd6a16c,x,3.0+(i%4),z,group);
+  }
+  for(let i=0;i<18;i++){
+   const a=i/18*Math.PI*2,x=Math.cos(a)*205,z=Math.sin(a)*205;
+   mesh(new THREE.ConeGeometry(18,9,4),0xd5a16b,x,3,z,group).rotation.y=a;
+  }
+ }else{
+  for(let i=0;i<72;i++){
+   const a=i/72*Math.PI*2,r=145+(i%4)*18,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
+   const h=12+(i*13%42),w=7+(i%5)*2;
+   const b=mesh(new THREE.BoxGeometry(w,h,w),i%3===0?0x25395e:i%3===1?0x34476b:0x202d4d,x,h/2-1,z,group);
+   b.rotation.y=a*.3;
+   for(let y=3;y<h-2;y+=4)for(let side of[-1,1]){
+    const win=mesh(new THREE.BoxGeometry(.12,1.1,.9),i%2?0x53d8ed:0xffc857,x+side*(w/2+.07),y,z,group);
+    win.material.emissive.setHex(i%2?0x164f68:0x66451a);
+   }
+  }
+  for(let i=0;i<24;i++){
+   const a=i/24*Math.PI*2,x=Math.cos(a)*105,z=Math.sin(a)*105;
+   const pole=mesh(new THREE.CylinderGeometry(.16,.2,8,6),0x111a2b,x,4,z,group);
+   const lamp=mesh(new THREE.SphereGeometry(.8,8,6),0x4de8ff,x,8.2,z,group);
+   lamp.material.emissive.setHex(0x24b8ff);
+  }
+ }
 }
 function applyTrack(){
  const t=catalog.tracks.find(x=>x.id===selected.track)||catalog.tracks[0];
  scene.fog.color.setHex(t.fog);ground.material.color.setHex(t.ground);road.material.color.setHex(t.road);
- scene.background=null;
+ const grad=cx.createLinearGradient(0,0,0,256);
+ [[0,t.sky[0]],[.35,t.sky[1]],[.5,t.sky[2]],[1,t.sky[3]]].forEach(a=>grad.addColorStop(...a));
+ cx.fillStyle=grad;cx.fillRect(0,0,4,256);sky.material.map.needsUpdate=true;
+ makeTrackDecor(t.id);if(typeof snow!=='undefined')snow.visible=t.id==='snow';
 }
-function updateWallet(){ $('wallet').textContent=score; $('sc').textContent=score; }
 let activeTab='cars';
 function renderShop(){
  $('wallet').textContent=score;
  $('shopItems').innerHTML='';
  catalog[activeTab].forEach(item=>{
-  const isOwned=owned[activeTab].includes(item.id),isSelected=selected[activeTab=== 'cars'?'car':activeTab==='skins'?'skin':'track']===item.id;
+  const isOwned=owned[activeTab].includes(item.id),key=activeTab==='cars'?'car':activeTab==='skins'?'skin':'track';
+  const isSelected=selected[key]===item.id;
   const row=document.createElement('div');row.className='item';
   const sw=document.createElement('div');sw.className='swatch';
   if(item.color)sw.style.background='#'+item.color.toString(16).padStart(6,'0');
-  else sw.style.background=activeTab==='tracks'?(item.id==='night'?'linear-gradient(135deg,#17243d,#65758d)':'linear-gradient(135deg,#e5a77e,#665d66)'):'#71899e';
+  else sw.style.background=activeTab==='tracks'?(item.id==='night'?'linear-gradient(135deg,#101a35,#4de8ff)':item.id==='sunset'?'linear-gradient(135deg,#e9a36e,#665044)':'linear-gradient(135deg,#c9dff2,#71899e)'):'#71899e';
   const info=document.createElement('div');info.className='itemInfo';
   const title=document.createElement('b');title.textContent=item.name;
-  const desc=document.createElement('small');desc.textContent=item.desc;
+  let detail=item.desc;
+  if(activeTab==='cars')detail+=` · Скорость ${Math.round(item.stats.max*3.6)} км/ч · Разгон ${item.stats.accel} · Управление ${item.stats.turn.toFixed(1)}`;
+  const desc=document.createElement('small');desc.textContent=detail;
   info.append(title,desc);
   const btn=document.createElement('button');
   btn.textContent=isSelected?'Выбрано':isOwned?'Выбрать':item.price+' очков';
   btn.disabled=isSelected||(!isOwned&&score<item.price);
   btn.onclick=()=>{
    if(!isOwned){score-=item.price;owned[activeTab].push(item.id)}
-   selected[activeTab==='cars'?'car':activeTab==='skins'?'skin':'track']=item.id;
-   if(activeTab==='cars'||activeTab==='skins')applyCar();else applyTrack();
+   selected[key]=item.id;
+   if(activeTab==='cars'||activeTab==='skins')applyCar();
+   else{applyTrack();restartForTrack();$('shop').classList.add('hidden')}
    saveGarage();updateWallet();renderShop();
   };
   row.append(sw,info,btn);$('shopItems').append(row);
@@ -168,7 +216,8 @@ function renderShop(){
 $('shopBtn').onclick=()=>{$('shop').classList.remove('hidden');renderShop()};
 $('closeShop').onclick=()=>{$('shop').classList.add('hidden')};
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));renderShop()});
-applyCar();applyTrack();
+function updateWallet(){ $('wallet').textContent=score; $('sc').textContent=score; }
+applyCar();
 
 // снежные брызги
 const puffs=[],pg=new THREE.SphereGeometry(.35,5,4);
@@ -194,7 +243,7 @@ const marks=[],mg=new THREE.PlaneGeometry(.35,1).rotateX(-Math.PI/2),mm=new THRE
 // снег
 function dot(){const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(16,16,14,0,7);x.fill();return new THREE.CanvasTexture(c)}
 const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<1500;i++)sp.push(Math.random()*80-40,Math.random()*30,Math.random()*80-40);
-sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const snow=new THREE.Points(sg,new THREE.PointsMaterial({map:dot(),size:.34,transparent:true,depthWrite:false}));scene.add(snow);
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const snow=new THREE.Points(sg,new THREE.PointsMaterial({map:dot(),size:.34,transparent:true,depthWrite:false}));scene.add(snow);applyTrack();snow.visible=selected.track==='snow';
 const K={},map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'};
 addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code=='KeyR')reset()});addEventListener('keyup',e=>K[map[e.code]]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
@@ -204,14 +253,15 @@ try{best=+localStorage.moroz||0}catch(e){}
 const show=()=>{if(best)$('best').textContent=best.toFixed(1)+' с'};show();
 function reset(){const k=pos?dist(pos)[1]:4,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0}
 reset();cam.position.set(pos.x-12,7,pos.z);
+function restartForTrack(){reset();lapT=0;next=1;combo=0;idle=0;for(const m of marks)scene.remove(m);marks.length=0;}
 function step(dt){
  const f=V(Math.sin(head),Math.cos(head)),s=V(f.z,-f.x);let vf=vel.dot(f),vs=vel.dot(s);
  const off=dist(pos)[0]>W;
- if(K.up)vf+=(selected.car==='rally'?27:selected.car==='neon'?25:24)*dt;if(K.down)vf-=(vf>0?32:12)*dt;
- vf-=vf*(off?1.3:K.hand?.9:.45)*dt;
- vs*=Math.exp(-(K.hand?.6:K.up&&(K.left||K.right)?1.6:3.2)*dt);
+ if(K.up)vf+=carStats.accel*dt;if(K.down)vf-=(vf>0?carStats.accel*1.35:carStats.accel*.55)*dt;
+ vf-=vf*(off?1.3:K.hand?.9:.45)*dt;vf=Math.max(-carStats.max*.42,Math.min(carStats.max,vf));
+ vs*=Math.exp(-(K.hand?.6:K.up&&(K.left||K.right)?carStats.grip*.48:carStats.grip)*dt);
  const turn=(K.left?1:0)-(K.right?1:0);
- head+=turn*(K.hand?3:2.2)*Math.min(Math.abs(vf)/10,1)*Math.sign(vf)*dt;
+ head+=turn*(K.hand?carStats.turn*1.35:carStats.turn)*Math.min(Math.abs(vf)/10,1)*Math.sign(vf)*dt;
  vel=f.multiplyScalar(vf).addScaledVector(s,vs);pos.addScaledVector(vel,dt);
  for(const t of trees){const d=pos.distanceTo(t.p),m=t.r+1.4;if(d<m){const n=pos.clone().sub(t.p).normalize();pos.addScaledVector(n,m-d);if(vel.length()>6){beep(70,.3,'square',.4);beep(45,.4,'sawtooth',.4)}vel.multiplyScalar(.3);combo=0}}
  car.position.copy(pos);car.rotation.y=head;car.rotation.z=Math.max(-.08,Math.min(.08,vs*.008));
