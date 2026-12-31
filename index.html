@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Мороз Дрифт</title>
+<meta name="claude:search" content="Браузерная 3D игра про зимний раллийный дрифт. Водишь машину по снежной кольцевой трассе, набираешь очки за заносы и ставишь рекорд круга. Управление с клавиатуры или кнопками на экране.">
+<style>
+body{margin:0;overflow:hidden;background:#b9c9da;font:15px system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.p{position:fixed;background:#0d1b2acc;border-radius:12px;padding:10px 14px}
+#hud{top:10px;left:10px;line-height:1.6}#spd{top:10px;right:10px;font-size:28px;font-weight:700}
+#combo{position:fixed;top:22%;width:100%;text-align:center;font:800 34px system-ui;color:#ffd166;text-shadow:0 2px 6px #000}
+#help{bottom:100px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:90vw}
+.b{position:fixed;bottom:16px;width:68px;height:68px;border-radius:50%;border:0;background:#0d1b2a99;color:#fff;font-size:24px;touch-action:none}
+</style></head><body>
+<div class="p" id="hud">Очки: <b id="sc">0</b><br>Круг: <b id="lap">0.0</b> с<br>Лучший: <b id="best">—</b></div>
+<div class="p" id="spd">0</div><div id="combo"></div>
+<div class="p" id="help">WASD / стрелки — ехать, пробел — ручник, R — на трассу</div>
+<button class="b" data-k="left" style="left:12px">◀</button><button class="b" data-k="right" style="left:90px">▶</button>
+<button class="b" data-k="hand" style="right:168px">P</button><button class="b" data-k="down" style="right:90px">▼</button><button class="b" data-k="up" style="right:12px">▲</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();if(tg.isVersionAtLeast("7.7"))tg.disableVerticalSwipes()}
+const $=id=>document.getElementById(id),V=(x,z,y=0)=>new THREE.Vector3(x,y,z);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb9c9da);scene.fog=new THREE.Fog(0xb9c9da,90,260);
+const cam=new THREE.PerspectiveCamera(65,1,.1,600),R=new THREE.WebGLRenderer({antialias:true});
+document.body.prepend(R.domElement);
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}size();addEventListener('resize',size);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8899aa,.85));const sun=new THREE.DirectionalLight(0xfff0dd,.5);sun.position.set(30,60,20);scene.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function mesh(g,c,x,y,z,p=scene){const m=new THREE.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
+mesh(new THREE.PlaneGeometry(900,900),0xf2f6fa,0,0,0).rotation.x=-Math.PI/2;
+// трасса
+const curve=new THREE.CatmullRomCurve3([[0,0],[60,0],[100,30],[90,80],[40,70],[10,110],[-50,120],[-90,80],[-60,40],[-100,0],[-70,-40],[-30,-10]].map(p=>V(p[0],p[1])),true);
+const N=400,W=8,pts=curve.getSpacedPoints(N);
+const verts=[],idx=[];
+for(let i=0;i<=N;i++){const p=pts[i],t=curve.getTangentAt((i/N)%1),n=V(-t.z,t.x);
+ for(const s of[-1,1])verts.push(p.x+n.x*W*s,.03,p.z+n.z*W*s);
+ if(i<N){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+ if(i%5==0)for(const s of[-1,1]){mesh(new THREE.CylinderGeometry(.2,.2,1.4,6),i%10?0xe63946:0x1d3557,p.x+n.x*(W+.6)*s,.7,p.z+n.z*(W+.6)*s)}}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();
+const road=mesh(g,0x9fb2c4,0,0,0);road.material.side=THREE.DoubleSide;
+mesh(new THREE.BoxGeometry(1.5,.05,W*2),0x222222,0,.06,0);
+const dist=p=>{let d=1e9,k=0;for(let i=0;i<N;i++){const q=(p.x-pts[i].x)**2+(p.z-pts[i].z)**2;if(q<d){d=q;k=i}}return[Math.sqrt(d),k]};
+// ёлки
+const trees=[];let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+while(trees.length<260){const p=V(rnd()*320-160,rnd()*300-110);if(dist(p)[0]<W+5)continue;const s=.7+rnd();
+ const t=new THREE.Group();t.position.copy(p);t.scale.setScalar(s);scene.add(t);
+ mesh(new THREE.CylinderGeometry(.3,.4,1.5,5),0x6b4f3a,0,.7,0,t);mesh(new THREE.ConeGeometry(2,3.5,7),0x2d5a45,0,3,0,t);mesh(new THREE.ConeGeometry(1.3,2.5,7),0x3f7258,0,4.6,0,t);trees.push({p,r:s*.8})}
+// машина (нос смотрит по +Z)
+const car=new THREE.Group();scene.add(car);
+mesh(new THREE.BoxGeometry(2,.7,4.2),0xc1121f,0,.75,0,car);mesh(new THREE.BoxGeometry(1.8,.65,2),0x22333b,0,1.4,-.3,car);
+mesh(new THREE.BoxGeometry(1.85,.1,1.7),0xc1121f,0,1.77,-.35,car);mesh(new THREE.BoxGeometry(2.1,.12,.5),0x111111,0,1.35,-2,car);
+for(const x of[-1,1]){for(const z of[-1.4,1.4]){mesh(new THREE.CylinderGeometry(.45,.45,.4,12),0x151515,x,.45,z,car).rotation.z=Math.PI/2}
+ mesh(new THREE.BoxGeometry(.45,.25,.1),0xfff3b0,x*.65,.85,2.11,car);mesh(new THREE.BoxGeometry(.45,.2,.1),0xff2222,x*.65,.85,-2.11,car)}
+// следы
+const marks=[],mg=new THREE.PlaneGeometry(.35,1).rotateX(-Math.PI/2),mm=new THREE.MeshBasicMaterial({color:0x5c7287,transparent:true,opacity:.55});
+// снег
+const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<1500;i++)sp.push(Math.random()*80-40,Math.random()*30,Math.random()*80-40);
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const snow=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.18}));scene.add(snow);
+const K={},map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'};
+addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code=='KeyR')reset()});addEventListener('keyup',e=>K[map[e.code]]=0);
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+document.querySelectorAll('.b').forEach(b=>{const set=v=>e=>{e.preventDefault();K[b.dataset.k]=v};b.onpointerdown=set(1);b.onpointerup=b.onpointercancel=b.onpointerleave=set(0)});
+let pos,vel,head,score=0,combo=0,idle=0,lapT=0,next=1,best=0;
+try{best=+localStorage.moroz||0}catch(e){}
+const show=()=>{if(best)$('best').textContent=best.toFixed(1)+' с'};show();
+function reset(){const k=pos?dist(pos)[1]:4,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0}
+reset();cam.position.set(pos.x-12,7,pos.z);
+function step(dt){
+ const f=V(Math.sin(head),Math.cos(head)),s=V(f.z,-f.x);let vf=vel.dot(f),vs=vel.dot(s);
+ const off=dist(pos)[0]>W;
+ if(K.up)vf+=24*dt;if(K.down)vf-=(vf>0?32:12)*dt;
+ vf-=vf*(off?1.3:K.hand?.9:.45)*dt;
+ vs*=Math.exp(-(K.hand?.6:K.up&&(K.left||K.right)?1.6:3.2)*dt);
+ const turn=(K.left?1:0)-(K.right?1:0);
+ head+=turn*(K.hand?3:2.2)*Math.min(Math.abs(vf)/10,1)*Math.sign(vf)*dt;
+ vel=f.multiplyScalar(vf).addScaledVector(s,vs);pos.addScaledVector(vel,dt);
+ for(const t of trees){const d=pos.distanceTo(t.p),m=t.r+1.4;if(d<m){const n=pos.clone().sub(t.p).normalize();pos.addScaledVector(n,m-d);vel.multiplyScalar(.3);combo=0}}
+ car.position.copy(pos);car.rotation.y=head;
+ const drift=Math.abs(vs)>4&&vel.length()>10&&!off;
+ if(drift){combo+=Math.abs(vs)*dt*12;idle=0;
+  for(const x of[-1,1]){const m=new THREE.Mesh(mg,mm);m.position.set(pos.x-Math.sin(head)*1.4+Math.cos(head)*x,.05,pos.z-Math.cos(head)*1.4-Math.sin(head)*x);m.rotation.y=Math.atan2(vel.x,vel.z);scene.add(m);marks.push(m)}
+  while(marks.length>700)scene.remove(marks.shift())}
+ else if((idle+=dt)>.8&&combo){score+=Math.round(combo);combo=0}
+ if(off&&vel.length()>8)combo=0;
+ // круг: три контрольные зоны по порядку
+ lapT+=dt;const k=dist(pos)[1],gate=[0,N/3|0,2*N/3|0][next%3];
+ if(!off&&Math.abs(k-gate)<8){if(next%3==0){if(!best||lapT<best){best=lapT;try{localStorage.moroz=best}catch(e){}show()}lapT=0}next++}
+ $('sc').textContent=score;$('lap').textContent=lapT.toFixed(1);$('spd').textContent=Math.round(vel.length()*3.6)+' км/ч';
+ $('combo').textContent=combo>10?'ДРИФТ +'+Math.round(combo):'';
+}
+let last=performance.now();
+R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;step(dt);
+ const dir=vel.length()>6&&vel.dot(V(Math.sin(head),Math.cos(head)))>0?vel.clone().normalize():V(Math.sin(head),Math.cos(head));
+ cam.position.lerp(pos.clone().addScaledVector(dir,-12).setY(7),1-Math.exp(-5*dt));cam.lookAt(pos.x,1.5,pos.z);
+ const a=sg.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-5*dt;a.setY(i,y<0?30:y)}a.needsUpdate=true;snow.position.set(pos.x,0,pos.z);
+ if(now>8000)$('help').style.display='none';R.render(scene,cam)});
+</script></body></html>
