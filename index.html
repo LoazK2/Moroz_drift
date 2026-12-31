@@ -25,6 +25,13 @@ canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
 .item button{border:0;border-radius:10px;padding:9px 10px;background:#f4bd50;color:#17212a;font-weight:800}
 .item button:disabled{background:#547080;color:#dbe8ef}
 .shopNote{font-size:11px;color:#a9c0cf;margin-top:12px;text-align:center}
+
+#menuBtn{position:fixed;top:calc(10px + var(--top,0px));right:10px;z-index:6;border:1px solid #ffffff44;color:#fff;background:#0d1b2acc;border-radius:12px;padding:9px 12px;font-weight:800}
+#mainMenu{position:fixed;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(145deg,#061321d9,#102b45b8);backdrop-filter:blur(8px)}
+#mainMenu.hidden{display:none}.menuCard{width:min(440px,100%);max-height:90vh;overflow:auto;padding:22px;border-radius:24px;border:1px solid #b9e8ff55;background:linear-gradient(155deg,#102c43f5,#071522f7);box-shadow:0 22px 80px #000b;text-align:center}
+.menuLogo{font-size:clamp(30px,8vw,48px);font-weight:1000;letter-spacing:1px;text-shadow:0 5px 22px #55bde9aa}.menuSub{color:#b9d8e9;margin:5px 0 20px}.menuStats{display:flex;justify-content:center;gap:18px;margin:12px 0 20px;color:#d9f2ff}.menuActions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.menuActions button,.menuPrimary{border:1px solid #ffffff30;border-radius:13px;padding:13px 10px;background:#ffffff13;color:#effaff;font-weight:800;font-size:15px}.menuPrimary{grid-column:1/-1;background:linear-gradient(110deg,#3badd8,#2873ad);color:#061522;font-size:18px;padding:15px}.menuHint{font-size:11px;color:#9eb9ca;margin-top:16px;line-height:1.45}
+#gameHud.hidden-ui{display:none}
+
 @media(max-height:560px){.panel{max-height:88vh;top:48%}}
 #mute{position:fixed;top:calc(66px + var(--top,0px));right:10px;width:44px;height:44px;border-radius:12px;border:0;background:#0d1b2ab0;font-size:20px}
 #combo{position:fixed;top:24%;width:100%;text-align:center;font:italic 900 36px system-ui;color:#ffd166;text-shadow:0 3px 8px #000;pointer-events:none}
@@ -40,8 +47,10 @@ canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
 <div id="app">
 <div class="p" id="hud">Очки: <b id="sc">0</b><br>Круг: <b id="lap">0.0</b> с<br>Лучший: <b id="best">—</b></div>
 <div class="p" id="spd">0</div><div id="combo"></div>
+<button id="menuBtn">☰ Меню</button>
+<div id="mainMenu"><div class="menuCard"><div class="menuLogo">❄️ МОРОЗ ДРИФТ</div><div class="menuSub">Зимний дрифт начинается здесь</div><div class="menuStats"><span>❄️ <b id="menuScore">0</b> очков</span><span>🏆 <b id="menuBest">—</b></span></div><div class="menuActions"><button class="menuPrimary" id="playBtn">▶ ИГРАТЬ</button><button id="menuCars">🚘 Машины</button><button id="menuTracks">🏁 Трассы</button><button id="menuShop">🛒 Магазин</button><button id="menuContinue">↻ Перезапустить</button></div><div class="menuHint" id="accountStatus">Проверяем подключение Telegram…</div></div></div>
 <button id="shopBtn" class="p">🛒 Магазин</button>
-<div id="shop" class="panel hidden"><div class="shopHead"><b>МАГАЗИН</b><button id="closeShop">✕</button></div><div class="wallet">❄️ Очки: <b id="wallet">0</b></div><div class="tabs"><button class="tab active" data-tab="cars">Машины</button><button class="tab" data-tab="skins">Скины</button><button class="tab" data-tab="tracks">Трассы</button></div><div id="shopItems"></div><div class="shopNote">Очки зарабатываются за дрифт. Покупки сохраняются на устройстве.</div></div>
+<div id="shop" class="panel hidden"><div class="shopHead"><b>МАГАЗИН</b><button id="closeShop">✕</button></div><div class="wallet">❄️ Очки: <b id="wallet">0</b></div><div class="tabs"><button class="tab active" data-tab="cars">Машины</button><button class="tab" data-tab="skins">Скины</button><button class="tab" data-tab="tracks">Трассы</button></div><div id="shopItems"></div><div class="shopNote">Очки зарабатываются за дрифт. Прогресс привязан к Telegram, если сервер сохранений подключён.</div></div>
 <div class="p" id="help">Газ справа, руль слева. РУЧ — ручник для заноса</div>
 <button id="mute">🔊</button><div id="pad"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button><button class="b" data-k="down">▼</button><button class="b" data-k="up">▲</button><button class="b" data-k="hand">РУЧ</button></div>
 </div>
@@ -123,11 +132,19 @@ const catalog={
   {id:'night',name:'Неоновый город',price:1750,desc:'Ночной мегаполис и светящиеся здания',fog:0x101a35,ground:0x202a40,road:0x303b55,sky:['#050918','#101a35','#27365c','#27365c']}
  ]
 };
+let gameActive=false;
+const saveKey='morozGarage_'+(tg?.initDataUnsafe?.user?.id||'local');
 let owned={cars:['starter'],skins:['red'],tracks:['snow']};
 let selected={car:'starter',skin:'red',track:'snow'};
-try{const saved=JSON.parse(localStorage.getItem('morozGarage')||'null');if(saved){owned={...owned,...saved.owned};selected={...selected,...saved.selected}}}catch(e){}
 let bodyColor=0xc1121f,carStats=catalog.cars[0].stats,activeTrackDecor=null;
-function saveGarage(){try{localStorage.setItem('morozGarage',JSON.stringify({owned,selected}))}catch(e){}}
+function readSave(){try{return JSON.parse(localStorage.getItem(saveKey)||localStorage.getItem('morozGarage')||'null')}catch(e){return null}}
+function saveGarage(){
+ const payload={score,owned,selected,best};
+ try{localStorage.setItem(saveKey,JSON.stringify(payload))}catch(e){}
+}
+const initialSave=readSave();
+if(initialSave){owned={...owned,...initialSave.owned};selected={...selected,...initialSave.selected};}
+
 function applyCar(){
  const carData=catalog.cars.find(x=>x.id===selected.car)||catalog.cars[0];
  const skinData=catalog.skins.find(x=>x.id===selected.skin)||catalog.skins[0];
@@ -140,38 +157,78 @@ function makeTrackDecor(id){
  snowDecor.visible=id==='snow';
  if(id==='snow')return;
  const group=new THREE.Group();trackWorld.add(group);activeTrackDecor=group;
+ const box=(x,y,z,w,h,d,c)=>mesh(new THREE.BoxGeometry(w,h,d),c,x,y,z,group);
+ const sphere=(x,y,z,sx,sy,sz,c)=>{const m=mesh(new THREE.SphereGeometry(1,12,8),c,x,y,z,group);m.scale.set(sx,sy,sz);return m};
  if(id==='sunset'){
-  for(let i=0;i<34;i++){
-   const a=i/34*Math.PI*2,r=155+(i%5)*13,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
-   const h=12+(i*17%28),rock=mesh(new THREE.ConeGeometry(8+(i%4)*3,h,5),i%2?0x9b6849:0xb47a50,x,h/2-1,z,group);
-   rock.rotation.z=(i%3-1)*.12;rock.rotation.x=(i%4-2)*.08;
+  // Desert: layered mesas, eroded rock towers, dunes and roadside details.
+  for(let i=0;i<42;i++){
+   const a=i/42*Math.PI*2,r=175+(i%6)*15,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
+   const h=19+(i*19%35),w=10+(i%5)*3;
+   const rock=mesh(new THREE.CylinderGeometry(w*.55,w,h,5,1),i%3===0?0x80513b:i%3===1?0xa96d4a:0xc08358,x,h/2-1,z,group);
+   rock.rotation.y=a*.7;rock.rotation.z=(i%3-1)*.08;
+   const cap=mesh(new THREE.CylinderGeometry(w*.58,w*.66,2.4,5),0xd59a68,x,h-1,z,group);cap.rotation.y=rock.rotation.y;
+   for(let j=0;j<3;j++)sphere(x+(j-1)*w*.32,h*.35,z+Math.sin(j*2)*w*.3,w*.28,1.1,w*.24,0x6f4939);
   }
-  for(let i=0;i<95;i++){
-   const a=i*2.399,r=105+(i%9)*9,x=Math.cos(a)*r,z=Math.sin(a)*r;
-   const cactus=mesh(new THREE.CylinderGeometry(.45,.65,2.8+(i%4),7),0x47724a,x,1.4,z,group);
-   cactus.rotation.z=Math.sin(i)*.12;
-   mesh(new THREE.SphereGeometry(.55,7,5),0xd6a16c,x,3.0+(i%4),z,group);
-  }
-  for(let i=0;i<18;i++){
-   const a=i/18*Math.PI*2,x=Math.cos(a)*205,z=Math.sin(a)*205;
-   mesh(new THREE.ConeGeometry(18,9,4),0xd5a16b,x,3,z,group).rotation.y=a;
-  }
- }else{
-  for(let i=0;i<72;i++){
-   const a=i/72*Math.PI*2,r=145+(i%4)*18,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
-   const h=12+(i*13%42),w=7+(i%5)*2;
-   const b=mesh(new THREE.BoxGeometry(w,h,w),i%3===0?0x25395e:i%3===1?0x34476b:0x202d4d,x,h/2-1,z,group);
-   b.rotation.y=a*.3;
-   for(let y=3;y<h-2;y+=4)for(let side of[-1,1]){
-    const win=mesh(new THREE.BoxGeometry(.12,1.1,.9),i%2?0x53d8ed:0xffc857,x+side*(w/2+.07),y,z,group);
-    win.material.emissive.setHex(i%2?0x164f68:0x66451a);
+  // Rolling sand dunes
+  for(let i=0;i<24;i++){
+   const a=i/24*Math.PI*2,r=95+(i%4)*19,x=Math.cos(a)*r,z=Math.sin(a)*r;
+   const dune=sphere(x,-1.7,z,26+(i%3)*7,3.8,15+(i%4)*3,i%2?0xc99a62:0xd9aa70);dune.rotation.y=a;
+   for(let j=0;j<5;j++){
+    const px=x+(j-2)*3,pz=z+Math.sin(j*1.7)*4;
+    sphere(px,1.2,pz,.45,.18,.7,0xe7bd85);
    }
   }
-  for(let i=0;i<24;i++){
-   const a=i/24*Math.PI*2,x=Math.cos(a)*105,z=Math.sin(a)*105;
-   const pole=mesh(new THREE.CylinderGeometry(.16,.2,8,6),0x111a2b,x,4,z,group);
-   const lamp=mesh(new THREE.SphereGeometry(.8,8,6),0x4de8ff,x,8.2,z,group);
-   lamp.material.emissive.setHex(0x24b8ff);
+  // Detailed cacti and dry shrubs
+  for(let i=0;i<105;i++){
+   const a=i*2.399,r=92+(i%11)*8,x=Math.cos(a)*r,z=Math.sin(a)*r,h=2.8+(i%5)*.55;
+   const cactus=mesh(new THREE.CylinderGeometry(.42,.58,h,9),0x3e704b,x,h/2,z,group);cactus.rotation.z=Math.sin(i)*.07;
+   for(const side of[-1,1]){
+    const armY=h*(side===1?.68:.48),armX=x+side*.85;
+    const arm=mesh(new THREE.CylinderGeometry(.2,.25,1.45,7),0x477d51,armX,armY,z,group);arm.rotation.z=side*.75;
+    mesh(new THREE.CylinderGeometry(.19,.2,.9,7),0x477d51,armX+side*.48,armY+.48,z,group);
+   }
+   for(let j=0;j<4;j++)sphere(x+Math.sin(i+j)*1.3,.35,z+Math.cos(i+j)*1.1,.55,.3,.5,0x9a784e);
+  }
+  // Roadside timber posts, reflectors and desert signboards
+  for(let i=0;i<N;i+=18){const p=pts[i],t=curve.getTangentAt(i/N),n=V(-t.z,t.x);
+   for(const side of[-1,1]){const x=p.x+n.x*(W+2.2)*side,z=p.z+n.z*(W+2.2)*side;
+    mesh(new THREE.CylinderGeometry(.12,.16,1.5,6),0x76513b,x,.75,z,group);
+    box(x,.9,z,.32,.22,.18,0xf0c66f);
+   }
+  }
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2,x=Math.cos(a)*125,z=Math.sin(a)*125;box(x,2,z,5,3,.35,0x75452f);box(x,2.1,z+.2,4.2,.18,.08,0xf2c078)}
+ }else{
+  // Neon city: dense skyline with layered facades, illuminated windows and street furniture.
+  for(let i=0;i<88;i++){
+   const a=i/88*Math.PI*2,r=142+(i%7)*12,x=Math.cos(a)*r,z=30+Math.sin(a)*r;
+   const h=17+(i*17%43),w=7+(i%4)*2.5,d=7+(i%3)*2;
+   const colors=[0x1b2c4b,0x263a5c,0x202c48,0x344565];
+   const b=box(x,h/2-1,z,w,h,d,colors[i%4]);b.rotation.y=-a+.35;
+   box(x,h+.1,z,w+.45,.35,d+.45,0x101b30);
+   // lit windows on two visible faces
+   for(let yy=3;yy<h-2;yy+=3.2)for(let xx=-w/2+1;xx<w/2;xx+=2.1){
+    const c=(i+yy+xx)%3===0?0xffc96b:0x42d9f5;
+    const win=box(x+xx,yy,z+d/2+.08,.85,1.15,.12,c);win.material.emissive.setHex(c===0xffc96b?0x6b4210:0x124b65);
+   }
+   for(let yy=4;yy<h-2;yy+=4){const win=box(x+w/2+.08,yy,z,.12,1.2,.9,0x56dfff);win.material.emissive.setHex(0x174e70)}
+  }
+  // Sidewalk curbs, lane markings and luminous bollards
+  for(let i=0;i<N;i+=4){const p=pts[i],t=curve.getTangentAt(i/N),n=V(-t.z,t.x);
+   if(i%8===0){const stripe=box(p.x,.075,p.z,1.2,.04,.22,0x8feeff);stripe.rotation.y=Math.atan2(t.x,t.z)}
+   if(i%16===0)for(const side of[-1,1]){const x=p.x+n.x*(W+1.6)*side,z=p.z+n.z*(W+1.6)*side;
+    box(x,.22,z,.45,.44,.45,0x172b47);const lamp=mesh(new THREE.SphereGeometry(.28,8,6),0x4de8ff,x,.52,z,group);lamp.material.emissive.setHex(0x21bfff);
+   }
+  }
+  for(let i=0;i<28;i++){
+   const a=i/28*Math.PI*2,x=Math.cos(a)*108,z=Math.sin(a)*108;
+   mesh(new THREE.CylinderGeometry(.13,.2,9,8),0x18263c,x,4.5,z,group);
+   const arm=box(x+1.1,8.5,z,.12,.12,2.3,0x273b58);arm.rotation.y=a;
+   const lamp=mesh(new THREE.SphereGeometry(.62,10,8),0x5deaff,x+1.7,8.1,z,group);lamp.material.emissive.setHex(0x32bfff);
+  }
+  // Neon billboards and signs
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=Math.cos(a)*118,z=Math.sin(a)*118;
+   const sign=box(x,8+(i%3),z,5.5,2.6,.25,i%2?0x1c78aa:0x913fba);sign.material.emissive.setHex(i%2?0x124c75:0x4b174f);
+   box(x,8.1+(i%3),z+.17,3.8,.12,.08,0x8af5ff);
   }
  }
 }
@@ -207,7 +264,7 @@ function renderShop(){
    if(!isOwned){score-=item.price;owned[activeTab].push(item.id)}
    selected[key]=item.id;
    if(activeTab==='cars'||activeTab==='skins')applyCar();
-   else{applyTrack();restartForTrack();$('shop').classList.add('hidden')}
+   else{applyTrack();restartForTrack();$('shop').classList.add('hidden');if(!gameActive)openMenu()}
    saveGarage();updateWallet();renderShop();
   };
   row.append(sw,info,btn);$('shopItems').append(row);
@@ -216,8 +273,15 @@ function renderShop(){
 $('shopBtn').onclick=()=>{$('shop').classList.remove('hidden');renderShop()};
 $('closeShop').onclick=()=>{$('shop').classList.add('hidden')};
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));renderShop()});
-function updateWallet(){ $('wallet').textContent=score; $('sc').textContent=score; }
+function updateWallet(){ $('wallet').textContent=score; $('sc').textContent=score; $('menuScore').textContent=score; }
 applyCar();
+function openMenu(){gameActive=false;for(const k in K)K[k]=0;$('mainMenu').classList.remove('hidden');$('shop').classList.add('hidden');$('menuScore').textContent=score;$('menuBest').textContent=best?best.toFixed(1)+' с':'—';}
+function startGame(){gameActive=true;$('mainMenu').classList.add('hidden');$('shop').classList.add('hidden');restartForTrack();}
+$('playBtn').onclick=startGame;$('menuContinue').onclick=startGame;$('menuBtn').onclick=openMenu;
+$('menuShop').onclick=()=>{$('mainMenu').classList.add('hidden');$('shop').classList.remove('hidden');activeTab='cars';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));renderShop()};
+$('menuCars').onclick=()=>{$('mainMenu').classList.add('hidden');$('shop').classList.remove('hidden');activeTab='cars';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));renderShop()};
+$('menuTracks').onclick=()=>{$('mainMenu').classList.add('hidden');$('shop').classList.remove('hidden');activeTab='tracks';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));renderShop()};
+$('closeShop').onclick=()=>{if(gameActive)$('shop').classList.add('hidden');else openMenu()};
 
 // снежные брызги
 const puffs=[],pg=new THREE.SphereGeometry(.35,5,4);
@@ -237,7 +301,8 @@ function beep(f,d,type='sine',v=.3,delay=0){if(!AC)return;const o=AC.createOscil
 function sound(speed,skid){if(!AC)return;const t=AC.currentTime,gear=Math.min(4,speed/11|0),rpm=(speed-gear*11)/11,f=48+Math.min(rpm,1.4)*62+gear*9+(K.up?8:0);
  eng.frequency.setTargetAtTime(f,t,.05);eng2.frequency.setTargetAtTime(f*.503,t,.05);engF.frequency.setTargetAtTime(K.up?1100:500,t,.1);skidG.gain.setTargetAtTime(skid?.22:0,t,.08)}
 $('mute').onclick=()=>{muted=!muted;audio();if(master)master.gain.value=muted?0:.6;$('mute').textContent=muted?'🔇':'🔊'};
-document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():AC.resume()});
+document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():AC.resume();if(document.hidden)saveGarage()});
+addEventListener('pagehide',saveGarage);
 // следы
 const marks=[],mg=new THREE.PlaneGeometry(.35,1).rotateX(-Math.PI/2),mm=new THREE.MeshBasicMaterial({color:0x5c7287,transparent:true,opacity:.55});
 // снег
@@ -249,10 +314,11 @@ addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 $('shop').addEventListener('pointerdown',e=>e.stopPropagation());document.querySelectorAll('.b').forEach(b=>{const set=v=>e=>{e.preventDefault();K[b.dataset.k]=v;b.classList.toggle('on',!!v)};b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=set(1);b.onpointerup=b.onpointercancel=b.onpointerleave=set(0)});
 let pos,vel,head,score=0,combo=0,idle=0,lapT=0,next=1,best=0;
-try{best=+localStorage.moroz||0}catch(e){}
-const show=()=>{if(best)$('best').textContent=best.toFixed(1)+' с'};show();
+if(initialSave){score=Number(initialSave.score)||0;best=Number(initialSave.best)||0;}
+
+const show=()=>{if(best){$('best').textContent=best.toFixed(1)+' с';if($('menuBest'))$('menuBest').textContent=best.toFixed(1)+' с'}};show();
 function reset(){const k=pos?dist(pos)[1]:4,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0}
-reset();cam.position.set(pos.x-12,7,pos.z);
+reset();cam.position.set(pos.x-12,7,pos.z);updateWallet();
 function restartForTrack(){reset();lapT=0;next=1;combo=0;idle=0;for(const m of marks)scene.remove(m);marks.length=0;}
 function step(dt){
  const f=V(Math.sin(head),Math.cos(head)),s=V(f.z,-f.x);let vf=vel.dot(f),vs=vel.dot(s);
@@ -272,16 +338,16 @@ function step(dt){
  if(drift){combo+=Math.abs(vs)*dt*12;idle=0;
   for(const x of[-1,1]){const m=new THREE.Mesh(mg,mm);m.position.set(pos.x-Math.sin(head)*1.4+Math.cos(head)*x,.05,pos.z-Math.cos(head)*1.4-Math.sin(head)*x);m.rotation.y=Math.atan2(vel.x,vel.z);scene.add(m);marks.push(m)}
   while(marks.length>700)scene.remove(marks.shift())}
- else if((idle+=dt)>.8&&combo){score+=Math.max(1,Math.round(combo));updateWallet();if(!$('shop').classList.contains('hidden'))renderShop();if(combo>10){beep(660,.12);beep(990,.18,'sine',.3,.09)}combo=0}
+ else if((idle+=dt)>.8&&combo){score+=Math.max(1,Math.round(combo));updateWallet();saveGarage();if(!$('shop').classList.contains('hidden'))renderShop();if(combo>10){beep(660,.12);beep(990,.18,'sine',.3,.09)}combo=0}
  if(off&&vel.length()>8)combo=0;
  // круг: три контрольные зоны по порядку
  lapT+=dt;const k=dist(pos)[1],gate=[0,N/3|0,2*N/3|0][next%3];
- if(!off&&Math.abs(k-gate)<8){if(next%3==0){if(!best||lapT<best){best=lapT;try{localStorage.moroz=best}catch(e){}show()}lapT=0;[523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.3,i*.1))}next++}
+ if(!off&&Math.abs(k-gate)<8){if(next%3==0){if(!best||lapT<best){best=lapT;show();saveGarage()}lapT=0;[523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.3,i*.1))}next++}
  $('sc').textContent=score;$('lap').textContent=lapT.toFixed(1);$('spd').textContent=Math.round(vel.length()*3.6)+' км/ч';
  $('combo').textContent=combo>10?'ДРИФТ +'+Math.round(combo):'';
 }
 let last=performance.now();
-R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;step(dt);
+R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(gameActive)step(dt);
  const dir=vel.length()>6&&vel.dot(V(Math.sin(head),Math.cos(head)))>0?vel.clone().normalize():V(Math.sin(head),Math.cos(head));
  cam.position.lerp(pos.clone().addScaledVector(dir,-12).setY(7),1-Math.exp(-5*dt));cam.lookAt(pos.x,1.5,pos.z);
  const a=sg.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-5*dt;a.setY(i,y<0?30:y)}a.needsUpdate=true;snow.position.set(pos.x,0,pos.z);
