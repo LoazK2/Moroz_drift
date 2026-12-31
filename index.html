@@ -31,6 +31,18 @@ canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
 #mainMenu.hidden{display:none}.menuCard{width:min(440px,100%);max-height:90vh;overflow:auto;padding:22px;border-radius:24px;border:1px solid #b9e8ff55;background:linear-gradient(155deg,#102c43f5,#071522f7);box-shadow:0 22px 80px #000b;text-align:center}
 .menuLogo{font-size:clamp(30px,8vw,48px);font-weight:1000;letter-spacing:1px;text-shadow:0 5px 22px #55bde9aa}.menuSub{color:#b9d8e9;margin:5px 0 20px}.menuStats{display:flex;justify-content:center;gap:18px;margin:12px 0 20px;color:#d9f2ff}.menuActions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.menuActions button,.menuPrimary{border:1px solid #ffffff30;border-radius:13px;padding:13px 10px;background:#ffffff13;color:#effaff;font-weight:800;font-size:15px}.menuPrimary{grid-column:1/-1;background:linear-gradient(110deg,#3badd8,#2873ad);color:#061522;font-size:18px;padding:15px}.menuHint{font-size:11px;color:#9eb9ca;margin-top:16px;line-height:1.45}
 #gameHud.hidden-ui{display:none}
+#dash{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom) + min(calc(var(--w,100vw)*.19),78px)*1.12);transform:translateX(-50%);display:flex;gap:12px;z-index:4;pointer-events:none}
+.gauge{width:clamp(88px,25vw,116px);height:clamp(88px,25vw,116px);border-radius:50%;position:relative;background:radial-gradient(circle,#172635 0 57%,#0b1724 59% 100%);border:2px solid #a9c5d6aa;box-shadow:0 4px 16px #0008,inset 0 0 12px #000b;display:flex;align-items:center;justify-content:center}
+.gauge:before{content:'';position:absolute;inset:7px;border-radius:50%;background:repeating-conic-gradient(from 220deg,#dceaf2 0deg 1.5deg,transparent 1.5deg 10deg);mask:conic-gradient(from 220deg,#000 0deg 280deg,transparent 280deg)}
+.gauge .arc{position:absolute;inset:4px;border-radius:50%;background:conic-gradient(from 220deg,#28bd78 0deg 155deg,#e7b83d 175deg 230deg,#e34c4c 250deg 280deg,transparent 280deg);mask:radial-gradient(circle,transparent 64%,#000 67% 72%,transparent 75%)}
+.gauge .gval{font-size:clamp(21px,6vw,29px);font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.gauge small{display:block;color:#a9c2d2;font-size:9px;letter-spacing:1px;text-align:center;margin-top:5px}
+.gauge .gear{font-size:19px;color:#f5d477;margin-top:3px}
+.gauge .rpmTicks{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 220deg,#38c77f 0deg 3deg,transparent 3deg 10deg);mask:conic-gradient(from 220deg,#000 0deg var(--rpm-angle,0deg),transparent var(--rpm-angle,0deg));}
+.gauge:nth-child(2) .rpmTicks{background:repeating-conic-gradient(from 220deg,#38c77f 0deg 3deg,transparent 3deg 10deg);}
+.gauge:nth-child(2):after{content:'';position:absolute;inset:4px;border-radius:50%;background:conic-gradient(from 220deg,transparent 0deg 140deg,#e7b83d 140deg 210deg,#e34c4c 210deg 280deg,transparent 280deg);mask:radial-gradient(circle,transparent 65%,#000 68% 73%,transparent 76%);pointer-events:none;opacity:.95;}
+.gauge .gear{position:relative;z-index:1}
+@media(max-height:650px){#dash{bottom:calc(10px + env(safe-area-inset-bottom) + 66px)}.gauge{width:82px;height:82px}}
 
 @media(max-height:560px){.panel{max-height:88vh;top:48%}}
 #mute{position:fixed;top:calc(66px + var(--top,0px));right:10px;width:44px;height:44px;border-radius:12px;border:0;background:#0d1b2ab0;font-size:20px}
@@ -46,11 +58,14 @@ canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
 </style></head><body>
 <div id="app">
 <div class="p" id="hud">Очки: <b id="sc">0</b><br>Круг: <b id="lap">0.0</b> с<br>Лучший: <b id="best">—</b></div>
-<div class="p" id="spd">0</div><div id="combo"></div>
+<div id="spd" class="hidden"></div><div id="dash">
+<div class="gauge"><div class="arc"></div><div><div class="gval" id="speedValue">0</div><small>КМ/Ч</small></div></div>
+<div class="gauge"><div class="rpmTicks" id="rpmTicks"></div><div><div class="gval gear" id="gearValue">N</div><small id="rpmValue">0 RPM</small></div></div>
+</div><div id="combo"></div>
 <button id="menuBtn">☰ Меню</button>
 <div id="mainMenu"><div class="menuCard"><div class="menuLogo">❄️ МОРОЗ ДРИФТ</div><div class="menuSub">Зимний дрифт начинается здесь</div><div class="menuStats"><span>❄️ <b id="menuScore">0</b> очков</span><span>🏆 <b id="menuBest">—</b></span></div><div class="menuActions"><button class="menuPrimary" id="playBtn">▶ ИГРАТЬ</button><button id="menuCars">🚘 Машины</button><button id="menuTracks">🏁 Трассы</button><button id="menuShop">🛒 Магазин</button><button id="menuContinue">↻ Перезапустить</button></div><div class="menuHint" id="accountStatus">Проверяем подключение Telegram…</div></div></div>
 <button id="shopBtn" class="p">🛒 Магазин</button>
-<div id="shop" class="panel hidden"><div class="shopHead"><b>МАГАЗИН</b><button id="closeShop">✕</button></div><div class="wallet">❄️ Очки: <b id="wallet">0</b></div><div class="tabs"><button class="tab active" data-tab="cars">Машины</button><button class="tab" data-tab="skins">Скины</button><button class="tab" data-tab="tracks">Трассы</button></div><div id="shopItems"></div><div class="shopNote">Очки зарабатываются за дрифт. Прогресс привязан к Telegram, если сервер сохранений подключён.</div></div>
+<div id="shop" class="panel hidden"><div class="shopHead"><b>МАГАЗИН</b><button id="closeShop">✕</button></div><div class="wallet">❄️ Очки: <b id="wallet">0</b></div><div class="tabs"><button class="tab active" data-tab="cars">Машины</button><button class="tab" data-tab="skins">Скины</button><button class="tab" data-tab="tracks">Трассы</button></div><div id="shopItems"></div><div class="shopNote">Очки зарабатываются за дрифт. Прогресс сохраняется на этом устройстве.</div></div>
 <div class="p" id="help">Газ справа, руль слева. РУЧ — ручник для заноса</div>
 <button id="mute">🔊</button><div id="pad"><button class="b" data-k="left">◀</button><button class="b" data-k="right">▶</button><button class="b" data-k="down">▼</button><button class="b" data-k="up">▲</button><button class="b" data-k="hand">РУЧ</button></div>
 </div>
@@ -115,21 +130,21 @@ for(const x of[-1,1]){for(const z of[-1.4,1.4])mesh(new THREE.CylinderGeometry(.
 const catalog={
  cars:[
   {id:'starter',name:'Классика',price:0,color:0xc1121f,desc:'Надёжная стартовая машина',stats:{max:29,accel:24,turn:2.2,grip:3.2}},
-  {id:'rally',name:'Ралли X',price:520,color:0x168bd2,desc:'Быстрый разгон и высокая скорость',stats:{max:34,accel:29,turn:2.25,grip:3.0}},
-  {id:'neon',name:'Неон GT',price:980,color:0x8b55d9,desc:'Самая высокая скорость и мощный разгон',stats:{max:39,accel:34,turn:2.0,grip:2.7}},
-  {id:'ice',name:'Ледокол',price:1450,color:0x25b9b0,desc:'Отличное сцепление и резкий поворот',stats:{max:33,accel:27,turn:2.75,grip:4.2}}
+  {id:'rally',name:'Ралли X',price:850,color:0x168bd2,desc:'Быстрый разгон и высокая скорость',stats:{max:34,accel:29,turn:2.25,grip:3.0}},
+  {id:'neon',name:'Неон GT',price:1600,color:0x8b55d9,desc:'Самая высокая скорость и мощный разгон',stats:{max:39,accel:34,turn:2.0,grip:2.7}},
+  {id:'ice',name:'Ледокол',price:2200,color:0x25b9b0,desc:'Отличное сцепление и резкий поворот',stats:{max:33,accel:27,turn:2.75,grip:4.2}}
  ],
  skins:[
   {id:'red',name:'Красный лёд',price:0,color:0xc1121f,desc:'Стандартный цвет'},
-  {id:'blue',name:'Арктический синий',price:220,color:0x168bd2,desc:'Холодный синий'},
-  {id:'gold',name:'Золотой',price:390,color:0xd9a52e,desc:'Золотой кузов'},
-  {id:'purple',name:'Ультрафиолет',price:520,color:0x8b55d9,desc:'Яркий фиолетовый'},
-  {id:'mint',name:'Мятный',price:650,color:0x25b9a7,desc:'Мятный металлик'}
+  {id:'blue',name:'Арктический синий',price:350,color:0x168bd2,desc:'Холодный синий'},
+  {id:'gold',name:'Золотой',price:600,color:0xd9a52e,desc:'Золотой кузов'},
+  {id:'purple',name:'Ультрафиолет',price:850,color:0x8b55d9,desc:'Яркий фиолетовый'},
+  {id:'mint',name:'Мятный',price:1100,color:0x25b9a7,desc:'Мятный металлик'}
  ],
  tracks:[
   {id:'snow',name:'Морозный лес',price:0,desc:'Снег, ели и горные склоны',fog:0xc9dff2,ground:0xeef4fb,road:0x71899e,sky:['#1d2b55','#6677a8','#f3c9b0','#f3c9b0']},
-  {id:'sunset',name:'Пустынный закат',price:1100,desc:'Песок, скалы и оранжевое небо',fog:0xe9a36e,ground:0xb98a55,road:0x665044,sky:['#4b315b','#bd6656','#f6b56c','#e7a15f']},
-  {id:'night',name:'Неоновый город',price:1750,desc:'Ночной мегаполис и светящиеся здания',fog:0x101a35,ground:0x202a40,road:0x303b55,sky:['#050918','#101a35','#27365c','#27365c']}
+  {id:'sunset',name:'Пустынный закат',price:2600,desc:'Песок, скалы и оранжевое небо',fog:0xe9a36e,ground:0xb98a55,road:0x665044,sky:['#4b315b','#bd6656','#f6b56c','#e7a15f']},
+  {id:'night',name:'Неоновый город',price:4200,desc:'Ночной мегаполис и светящиеся здания',fog:0x101a35,ground:0x202a40,road:0x303b55,sky:['#050918','#101a35','#27365c','#27365c']}
  ]
 };
 let gameActive=false;
@@ -197,6 +212,9 @@ function makeTrackDecor(id){
    }
   }
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2,x=Math.cos(a)*125,z=Math.sin(a)*125;box(x,2,z,5,3,.35,0x75452f);box(x,2.1,z+.2,4.2,.18,.08,0xf2c078)}
+  // Windmills, dry trees and layered roadside rock formations add depth to the desert.
+  for(let i=0;i<10;i++){const a=i/10*Math.PI*2,x=Math.cos(a)*158,z=30+Math.sin(a)*158;mesh(new THREE.CylinderGeometry(.22,.32,13,7),0x6e5542,x,6.5,z,group);const hub=mesh(new THREE.SphereGeometry(.55,8,6),0xd9c19a,x,12.7,z,group);for(let b=0;b<4;b++){const blade=box(x,12.7,z,0.28,5.2,.2,0xd7c39e);blade.rotation.z=b*Math.PI/2;blade.rotation.y=a;}}
+  for(let i=0;i<34;i++){const a=i*2.4,r=112+(i%5)*7,x=Math.cos(a)*r,z=Math.sin(a)*r;const trunk=mesh(new THREE.CylinderGeometry(.16,.3,3.8,6),0x60432f,x,1.9,z,group);trunk.rotation.z=Math.sin(i)*.2;for(let b=0;b<4;b++){const branch=mesh(new THREE.CylinderGeometry(.07,.14,2.2,5),0x725039,x+Math.sin(b*1.6)*.8,3.2+b*.25,z+Math.cos(b*1.6)*.7,group);branch.rotation.z=(b-1.5)*.45;}}
  }else{
   // Neon city: dense skyline with layered facades, illuminated windows and street furniture.
   for(let i=0;i<88;i++){
@@ -230,6 +248,10 @@ function makeTrackDecor(id){
    const sign=box(x,8+(i%3),z,5.5,2.6,.25,i%2?0x1c78aa:0x913fba);sign.material.emissive.setHex(i%2?0x124c75:0x4b174f);
    box(x,8.1+(i%3),z+.17,3.8,.12,.08,0x8af5ff);
   }
+  // Extra street-level life: small storefronts, rooftop equipment and parked cars.
+  for(let i=0;i<18;i++){const a=i/18*Math.PI*2,r=126+(i%3)*5,x=Math.cos(a)*r,z=30+Math.sin(a)*r;const w=5.5,h=4.5+(i%3);box(x,h/2,z,w,h,4.5,i%2?0x263e5c:0x1b304d);box(x,h+.15,z, w+.4,.3,4.9,0x101a2d);for(let k=-1;k<=1;k++){const win=box(x+k*1.55,2.3,z+2.32,1.05,1.8,.12,i%2?0x47dfff:0xffc96b);win.material.emissive.setHex(i%2?0x174e70:0x684012);}box(x,4.4,z+2.4,2.8,.3,.2,0x8deeff);}
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=116,x=Math.cos(a)*r,z=30+Math.sin(a)*r;const carBody=box(x,.8,z,2.1,.8,4, i%2?0x9c477c:0x327e9c);carBody.rotation.y=-a+.2;for(const side of[-1,1])for(const end of[-1,1]){const wheel=mesh(new THREE.CylinderGeometry(.32,.32,.2,10),0x080d18,x+side*1.05,.42,z+end*1.25,group);wheel.rotation.z=Math.PI/2;}}
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2,x=Math.cos(a)*155,z=30+Math.sin(a)*155;const mast=mesh(new THREE.CylinderGeometry(.09,.14,7,6),0x52627d,x,3.5,z,group);const antenna=mesh(new THREE.SphereGeometry(.28,8,6),0xff4edb,x,7.1,z,group);antenna.material.emissive.setHex(0x9c1b86);}
  }
 }
 function applyTrack(){
@@ -313,13 +335,13 @@ const K={},map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',
 addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code=='KeyR')reset()});addEventListener('keyup',e=>K[map[e.code]]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 $('shop').addEventListener('pointerdown',e=>e.stopPropagation());document.querySelectorAll('.b').forEach(b=>{const set=v=>e=>{e.preventDefault();K[b.dataset.k]=v;b.classList.toggle('on',!!v)};b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=set(1);b.onpointerup=b.onpointercancel=b.onpointerleave=set(0)});
-let pos,vel,head,score=0,combo=0,idle=0,lapT=0,next=1,best=0;
+let pos,vel,head,score=0,combo=0,driftTime=0,idle=0,lapT=0,next=1,best=0;
 if(initialSave){score=Number(initialSave.score)||0;best=Number(initialSave.best)||0;}
 
 const show=()=>{if(best){$('best').textContent=best.toFixed(1)+' с';if($('menuBest'))$('menuBest').textContent=best.toFixed(1)+' с'}};show();
-function reset(){const k=pos?dist(pos)[1]:4,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0}
+function reset(){const k=pos?dist(pos)[1]:4,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0;driftTime=0}
 reset();cam.position.set(pos.x-12,7,pos.z);updateWallet();
-function restartForTrack(){reset();lapT=0;next=1;combo=0;idle=0;for(const m of marks)scene.remove(m);marks.length=0;}
+function restartForTrack(){reset();lapT=0;next=1;combo=0;driftTime=0;idle=0;for(const m of marks)scene.remove(m);marks.length=0;}
 function step(dt){
  const f=V(Math.sin(head),Math.cos(head)),s=V(f.z,-f.x);let vf=vel.dot(f),vs=vel.dot(s);
  const off=dist(pos)[0]>W;
@@ -329,22 +351,24 @@ function step(dt){
  const turn=(K.left?1:0)-(K.right?1:0);
  head+=turn*(K.hand?carStats.turn*1.35:carStats.turn)*Math.min(Math.abs(vf)/10,1)*Math.sign(vf)*dt;
  vel=f.multiplyScalar(vf).addScaledVector(s,vs);pos.addScaledVector(vel,dt);
- for(const t of trees){const d=pos.distanceTo(t.p),m=t.r+1.4;if(d<m){const n=pos.clone().sub(t.p).normalize();pos.addScaledVector(n,m-d);if(vel.length()>6){beep(70,.3,'square',.4);beep(45,.4,'sawtooth',.4)}vel.multiplyScalar(.3);combo=0}}
+ for(const t of trees){const d=pos.distanceTo(t.p),m=t.r+1.4;if(d<m){const n=pos.clone().sub(t.p).normalize();pos.addScaledVector(n,m-d);if(vel.length()>6){beep(70,.3,'square',.4);beep(45,.4,'sawtooth',.4)}vel.multiplyScalar(.3);combo=0;driftTime=0}}
  car.position.copy(pos);car.rotation.y=head;car.rotation.z=Math.max(-.08,Math.min(.08,vs*.008));
  const drift=Math.abs(vs)>4&&vel.length()>10&&!off;
  sound(vel.length(),drift||K.hand&&vel.length()>6);
  if(drift||off&&vel.length()>8)for(const x of[-1,1])puff(pos.x-Math.sin(head)*2+Math.cos(head)*x,pos.z-Math.cos(head)*2-Math.sin(head)*x);
  for(const m of puffs)if(m.visible){m.life-=dt*1.8;m.position.y+=dt*1.5;m.scale.setScalar(2.2-m.life*1.4);m.material.opacity=Math.max(0,m.life*.6);if(m.life<=0)m.visible=false}
- if(drift){combo+=Math.abs(vs)*dt*12;idle=0;
+ if(drift){driftTime+=dt;combo+=Math.abs(vs)*dt*2.8;idle=0;
   for(const x of[-1,1]){const m=new THREE.Mesh(mg,mm);m.position.set(pos.x-Math.sin(head)*1.4+Math.cos(head)*x,.05,pos.z-Math.cos(head)*1.4-Math.sin(head)*x);m.rotation.y=Math.atan2(vel.x,vel.z);scene.add(m);marks.push(m)}
   while(marks.length>700)scene.remove(marks.shift())}
- else if((idle+=dt)>.8&&combo){score+=Math.max(1,Math.round(combo));updateWallet();saveGarage();if(!$('shop').classList.contains('hidden'))renderShop();if(combo>10){beep(660,.12);beep(990,.18,'sine',.3,.09)}combo=0}
- if(off&&vel.length()>8)combo=0;
+ else if((idle+=dt)>.8&&combo){const mult=driftTime>=15?2.8:driftTime>=10?2.2:driftTime>=6?1.7:driftTime>=3?1.3:1;score+=Math.max(1,Math.round(combo*mult));updateWallet();saveGarage();if(!$('shop').classList.contains('hidden'))renderShop();if(combo>10){beep(660,.12);beep(990,.18,'sine',.3,.09)}combo=0;driftTime=0}
+ if(off&&vel.length()>8){combo=0;driftTime=0;}
  // круг: три контрольные зоны по порядку
  lapT+=dt;const k=dist(pos)[1],gate=[0,N/3|0,2*N/3|0][next%3];
  if(!off&&Math.abs(k-gate)<8){if(next%3==0){if(!best||lapT<best){best=lapT;show();saveGarage()}lapT=0;[523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.3,i*.1))}next++}
- $('sc').textContent=score;$('lap').textContent=lapT.toFixed(1);$('spd').textContent=Math.round(vel.length()*3.6)+' км/ч';
- $('combo').textContent=combo>10?'ДРИФТ +'+Math.round(combo):'';
+ $('sc').textContent=score;$('lap').textContent=lapT.toFixed(1);
+ const kmh=Math.round(vel.length()*3.6),gear=Math.max(1,Math.min(5,Math.ceil(vel.length()/7.5))),rpm=Math.min(9000,Math.round(900+vel.length()/carStats.max*7100));
+ $('speedValue').textContent=kmh;$('gearValue').textContent=vel.length()<1?'N':gear;$('rpmValue').textContent=rpm.toLocaleString('ru-RU')+' RPM';$('rpmTicks').style.setProperty('--rpm-angle',(rpm/9000*280)+'deg');
+ const mult=driftTime>=15?2.8:driftTime>=10?2.2:driftTime>=6?1.7:driftTime>=3?1.3:1;$('combo').textContent=combo>10?'ДРИФТ +'+Math.round(combo*mult)+'  ·  '+driftTime.toFixed(1)+'с  ×'+mult.toFixed(1):'';
 }
 let last=performance.now();
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(gameActive)step(dt);
