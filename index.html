@@ -140,7 +140,7 @@ const slopeAt=(x,z,a)=>{const dx=Math.sin(a)*1.5,dz=Math.cos(a)*1.5;return(H(x+d
 const dist=p=>{let d=1e9,k=0;for(let i=0;i<N;i++){const q=(p.x-pts[i].x)**2+(p.z-pts[i].z)**2;if(q<d){d=q;k=i}}return[Math.sqrt(d),k]};
 function drop(m){if(m){trackWorld.remove(m);m.geometry.dispose();m.material.dispose()}}
 function loadLayout(id){
- const L=LAYOUTS[id]||LAYOUTS.snow;H=L.h;
+ const L=LAYOUTS[id]||LAYOUTS.snow;H=(x,z)=>L.h(x,z)*1.6;
  curve=new THREE.CatmullRomCurve3(L.p.map(p=>V(p[0]*L.k,p[1]*L.k)),true);pts=curve.getSpacedPoints(N);
  box={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9};for(const p of pts){box.x0=Math.min(box.x0,p.x);box.x1=Math.max(box.x1,p.x);box.z0=Math.min(box.z0,p.z);box.z1=Math.max(box.z1,p.z)}
  center={x:(box.x0+box.x1)/2,z:(box.z0+box.z1)/2};
@@ -149,15 +149,16 @@ function loadLayout(id){
  const seg=180,gv=[],gi=[];
  for(let j=0;j<=seg;j++)for(let i=0;i<=seg;i++){const x=center.x-450+i*900/seg,z=center.z-450+j*900/seg;gv.push(x,H(x,z)-.08,z);
   if(i<seg&&j<seg){const a=j*(seg+1)+i,b=a+seg+1;gi.push(a,b,a+1,a+1,b,b+1)}}
- const make=(v,ix)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();
-  const m=mesh(g,0xffffff,0,0,0);m.material.side=THREE.DoubleSide;m.receiveShadow=true;m.castShadow=false;return m};
+ const make=(v,ix,stripe)=>{const col=[];for(let i=0;i<v.length;i+=3){const x=v[i],z=v[i+2];
+   const k=Math.max(.68,Math.min(1,.86+(H(x,z)/12)*.13+((H(x+2,z+2)-H(x-2,z-2))/5.6)*.5))*(stripe&&(i/15/5|0)%2?.9:1);col.push(k,k,k)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(ix);g.computeVertexNormals();
+  const m=mesh(g,0xffffff,0,0,0);m.material.side=THREE.DoubleSide;m.material.vertexColors=true;m.receiveShadow=true;m.castShadow=false;return m};
  ground=make(gv,gi);
  // дорога
  const v=[],ix=[],C=4;
  for(let i=0;i<=N;i++){const p=pts[i%N],t=curve.getTangentAt((i/N)%1);
   for(let c=0;c<=C;c++){const o=(c/C*2-1)*W,x=p.x-t.z*o,z=p.z+t.x*o;v.push(x,H(x,z)+.1,z)}
   if(i<N)for(let c=0;c<C;c++){const a=i*(C+1)+c,b=a+C+1;ix.push(a,a+1,b,a+1,b+1,b)}}
- road=make(v,ix);
+ road=make(v,ix,true);
  const t0=curve.getTangentAt(0),a0=Math.atan2(t0.x,t0.z);
  finish=mesh(new THREE.BoxGeometry(W*2,.05,1.5),0x222222,pts[0].x,H(pts[0].x,pts[0].z)+.16,pts[0].z);finish.rotation.order='YXZ';finish.rotation.set(-Math.atan(slopeAt(pts[0].x,pts[0].z,a0)),a0,0);
  // места для деревьев и камней
@@ -188,6 +189,8 @@ for(const x of[-1,1]){mesh(new THREE.BoxGeometry(.45,.2,.1),0xfff3b0,x*.65,.86,2
 mesh(new THREE.BoxGeometry(.35,.04,1.1),0xffffff,0,1.13,1.35,car);mesh(new THREE.BoxGeometry(.35,.04,1),0xffffff,0,1.91,-.5,car);
 mesh(new THREE.BoxGeometry(2.1,.25,.35),0x151515,0,.52,2.1,car);mesh(new THREE.BoxGeometry(2.1,.25,.35),0x151515,0,.52,-2.1,car);
 
+const body=new THREE.Group();body.rotation.order='YXZ';
+for(const o of[...car.children])if(!wheels.some(q=>q.w===o))body.add(o);car.add(body);
 const bodyParts=[];car.traverse(o=>{if(o.isMesh&&o.material.color.getHex()===0xc1121f)bodyParts.push(o)});
 // снежные брызги
 const puffs=[],pg=new THREE.SphereGeometry(.35,5,4);
@@ -444,7 +447,7 @@ const K={},map={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',
 addEventListener('keydown',e=>{if(map[e.code]){K[map[e.code]]=1;e.preventDefault()}if(e.code=='KeyR'&&gameActive)reset()});addEventListener('keyup',e=>K[map[e.code]]=0);
 addEventListener('blur',()=>{for(const k in K)K[k]=0});
 $('shop').addEventListener('pointerdown',e=>e.stopPropagation());document.querySelectorAll('.b').forEach(b=>{const set=v=>e=>{e.preventDefault();K[b.dataset.k]=v;b.classList.toggle('on',!!v)};b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=set(1);b.onpointerup=b.onpointercancel=b.onpointerleave=set(0)});
-let wrongT=0,boost=0,pos,vel,head,score=0,combo=0,driftTime=0,idle=0,lapT=0,next=1,best=0;
+let sus=0,susV=0,lastY=0,lastVy=0,lastVf=0,wrongT=0,boost=0,pos,vel,head,score=0,combo=0,driftTime=0,idle=0,lapT=0,next=1,best=0;
 let bests={},ghosts={},daily=null;
 const fresh2=initialSave?.layout===2;
 if(initialSave){ghosts=fresh2&&initialSave.ghosts||{};daily=initialSave.daily||null}
@@ -452,7 +455,10 @@ if(initialSave){score=Number(initialSave.score)||0;bests=fresh2&&initialSave.bes
 best=bests[selected.track]||0;
 
 const show=()=>{$('best').textContent=$('menuBest').textContent=best?best.toFixed(1)+' с':'—'};show();
-function reset(start){boost=0;const k=pos&&!start?dist(pos)[1]:6,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);combo=0;driftTime=0}
+function seat(o,x,z,a){const fx=Math.sin(a),fz=Math.cos(a),rx=Math.cos(a),rz=-Math.sin(a),k=o.scale.x||1,at=(s,f)=>H(x+(rx*s+fx*f)*k,z+(rz*s+fz*f)*k);
+ const a1=at(1.03,1.4),a2=at(-1.03,1.4),a3=at(1.03,-1.4),a4=at(-1.03,-1.4),y=(a1+a2+a3+a4)/4+.12; // .12 — толщина дороги над землёй
+ o.position.set(x,y,z);o.rotation.x=-Math.atan((a1+a2-a3-a4)/2/(2.8*k));o.rotation.y=a;o.rotation.z=Math.atan((a1+a3-a2-a4)/2/(2.06*k));return y}
+function reset(start){boost=0;const k=pos&&!start?dist(pos)[1]:6,t=curve.getTangentAt(k/N);pos=pts[k].clone();head=Math.atan2(t.x,t.z);vel=V(0,0);lastY=H(pos.x,pos.z)+.12;lastVy=lastVf=sus=susV=0;if(body){body.position.y=0;body.rotation.x=body.rotation.z=0}seat(car,pos.x,pos.z,head);combo=0;driftTime=0}
 reset();cam.position.set(pos.x-12,H(pos.x,pos.z)+7,pos.z);updateWallet();
 function restartForTrack(){wrongT=0;$('wrong').classList.add('hidden');rec=[];recT=0;clean=true;cut=false;ghost.visible=false;best=bests[selected.track]||0;show();reset(true);placeNitro();cam.position.set(pos.x-12,H(pos.x,pos.z)+7,pos.z);lapT=0;next=1;combo=0;driftTime=0;idle=0;for(const m of marks)scene.remove(m);marks.length=0;}
 // призрак лучшего круга
@@ -474,7 +480,7 @@ const beam=(()=>{const c=document.createElement('canvas');c.width=64;c.height=12
 let rec=[],recT=0,clean=true,cut=false;
 function ghostMove(){const g=ghosts[selected.track];if(!cfg.ghostOn||!g||!g.p.length){ghost.visible=false;return}
  const u=lapT*10,i=Math.floor(u),a=g.p[i],b=g.p[i+1];if(!a||!b){ghost.visible=false;return}
- const f=u-i,d=Math.atan2(Math.sin(b[2]-a[2]),Math.cos(b[2]-a[2]));ghost.visible=true;const gx=a[0]+(b[0]-a[0])*f,gz=a[1]+(b[1]-a[1])*f,gh=a[2]+d*f;ghost.position.set(gx,H(gx,gz),gz);ghost.rotation.set(-Math.atan(slopeAt(gx,gz,gh)),gh,0);ghost.scale.copy(car.scale)}
+ const f=u-i,d=Math.atan2(Math.sin(b[2]-a[2]),Math.cos(b[2]-a[2]));ghost.visible=true;const gx=a[0]+(b[0]-a[0])*f,gz=a[1]+(b[1]-a[1])*f,gh=a[2]+d*f;seat(ghost,gx,gz,gh);ghost.scale.copy(car.scale)}
 // задания дня: три штуки, одни и те же в течение суток
 const POOL=[
  {id:'pts',text:n=>'Набери '+n+' очков дрифтом',goal:[500,900,1500],reward:200},
@@ -509,7 +515,7 @@ function step(dt){
  const slope=slopeAt(pos.x,pos.z,head),top=carStats.max*(1+Math.min(.1,Math.max(0,-slope*Math.sign(vf))))*(boost>0?1.3:1);
  if(K.up&&vf<carStats.max)vf+=carStats.accel*.3*(1-.85*(Math.max(vf,0)/carStats.max)**2)*dt;if(K.down)vf-=(vf>0?carStats.accel*1.35:carStats.accel*.55)*dt;
  if(boost>0&&!K.down&&vf>=0&&vf<top)vf+=11*dt;
- if(Math.abs(vf)>.5||K.up||K.down)vf-=9.8*slope*.6*dt; // в горку тяжелее, с горки быстрее
+ if(Math.abs(vf)>.5||K.up||K.down)vf-=9.8*slope*.65*dt; // в горку тяжелее, с горки быстрее
  vf-=vf*(off?.55:K.hand?.9:(K.up||boost>0)&&vf>0?0:.35)*dt;
  if(vf>top)vf=Math.max(top,vf-14*dt);vf=Math.max(-carStats.max*.42,vf);
  vs*=Math.exp(-(K.hand?.6:K.up&&(K.left||K.right)?carStats.grip*.48:carStats.grip)*(cfg.assist?1.5:1)*(cfg.weather==='ice'?.55:1)*dt);
@@ -517,7 +523,11 @@ function step(dt){
  head+=turn*(K.hand?carStats.turn*1.35:carStats.turn)*cfg.sens*Math.min(Math.abs(vf)/10,1)*Math.sign(vf)*dt;
  vel=f.clone().multiplyScalar(vf).addScaledVector(s,vs);pos.addScaledVector(vel,dt);
  for(const t of obstacles){const d=pos.distanceTo(t.p),m=t.r+1.4;if(d<m){const n=pos.clone().sub(t.p).normalize();pos.addScaledVector(n,m-d);if(vel.length()>6){beep(70,.3,'square',.4);beep(45,.4,'sawtooth',.4)}if(vel.length()>6)buzz('heavy');vel.multiplyScalar(.3);clean=false;combo=0;driftTime=0}}
- car.position.set(pos.x,H(pos.x,pos.z),pos.z);car.rotation.x=-Math.atan(slopeAt(pos.x,pos.z,head));car.rotation.y=head;car.rotation.z=Math.max(-.08,Math.min(.08,vs*.008));
+ const ride=seat(car,pos.x,pos.z,head);
+ // подвеска: кузов клюёт при тормозе, приседает на разгоне, качается на кочках и в поворотах
+ const vy=(ride-lastY)/dt,acc=(vf-lastVf)/dt;lastY=ride;lastVf=vf;
+ susV+=(-sus*110-susV*11-Math.max(-40,Math.min(40,(vy-lastVy)/dt))*.5)*dt;sus=Math.max(-.14,Math.min(.18,sus+susV*dt));lastVy=vy;
+ const ease=Math.min(1,dt*8);body.position.y=sus;body.rotation.x+=(Math.max(-.07,Math.min(.07,-acc*.004))-body.rotation.x)*ease;body.rotation.z+=(Math.max(-.11,Math.min(.11,vs*.01+(K.left?1:K.right?-1:0)*Math.min(vel.length()/30,1)*.05))-body.rotation.z)*ease;
  for(const n of nitros)if(n.visible&&Math.hypot(n.position.x-pos.x,n.position.z-pos.z)<2.8){n.visible=false;boost=3;toast('⚡ НИТРО!');beep(220,.4,'sawtooth',.25);beep(440,.5,'sawtooth',.2,.08);beep(880,.6,'triangle',.25,.16);buzz('medium')}
  const drift=Math.abs(vs)>4&&vel.length()>10&&!off;
  sound(vel.length(),drift||K.hand&&vel.length()>6);
@@ -564,7 +574,7 @@ if(initialSave&&!fresh2)setTimeout(()=>toast('🏁 Новые трассы! Ре
 let last=performance.now();
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;if(gameActive)step(dt);else if(AC){engV.gain.value=0;skidG.gain.value=0}
  const dir=vel.length()>6&&vel.dot(V(Math.sin(head),Math.cos(head)))>0?vel.clone().normalize():V(Math.sin(head),Math.cos(head));
- const[back,up]={near:[8,4.5],normal:[12,7],far:[18,11],top:[4,34]}[cfg.cam]||[12,7];const ph=H(pos.x,pos.z),want=pos.clone().addScaledVector(dir,-back);cam.position.lerp(want.setY(ph+up),1-Math.exp(-5*dt));cam.position.y=Math.max(cam.position.y,H(cam.position.x,cam.position.z)+2.5);cam.lookAt(pos.x,ph+1.5,pos.z);
+ const[back,up]={near:[8,3.8],normal:[11,5.4],far:[17,9.5],top:[4,34]}[cfg.cam]||[12,7];const ph=H(pos.x,pos.z),want=pos.clone().addScaledVector(dir,-back);cam.position.lerp(want.setY(ph+up),1-Math.exp(-5*dt));cam.position.y=Math.max(cam.position.y,H(cam.position.x,cam.position.z)+2.5);cam.lookAt(pos.x,ph+1.5,pos.z);
  const fov=baseFov+(boost>0?11:0);if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix()}
  beam.visible=selected.track==='night'||cfg.weather==='blizzard';$('speedfx').style.opacity=gameActive&&boost>0?Math.min(1,boost*1.5):0;
  for(const f of flames){f.visible=boost>0;f.scale.y=.8+Math.random()*.5}
